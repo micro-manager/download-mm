@@ -1,5 +1,7 @@
 import express = require('express');
 import { Storage, Bucket, File } from '@google-cloud/storage';
+import { compare_listing_entries } from './builds';
+import { to_object_info } from './object_cache';
 
 function redirect_to_signed_download_url(req: express.Request, res: express.Response, next: express.NextFunction, file: File) {
   file.exists({}, (err, exists) => {
@@ -59,30 +61,11 @@ function bucket_router(path_prefix: string, storage: Storage, bucket_name: strin
       } else {
         const link_prefix = `${path_prefix}/${prefix}`;
 
-        const get_timestamp_ms = (file: File) => {
-          if (file.metadata.metadata && 'valelab4-mtime' in file.metadata.metadata) {
-            return 1000 * parseInt(String(file.metadata.metadata['valelab4-mtime']))
-          } else {
-            return Date.parse(file.metadata.timeCreated!);
-          }
-        };
-
-        const compare_files = (a: any, b: any) => {
-          const r = +(a.date < b.date) - +(a.date > b.date);
-          if (r == 0) {
-            return +(a.name < b.name) - +(a.name > b.name);
-          }
-          return r;
-        };
-
         const leaves = files.
           filter(file => !file.name.endsWith('/')).  // Skip directory object
-          map(file => ({
-            name: file.name,
-            size: file.metadata.size,
-            date: get_timestamp_ms(file),
-          })).
-          sort(compare_files);
+          map(to_object_info).
+          map(info => ({ name: info.name, size: info.size, date: info.mtime_ms })).
+          sort(compare_listing_entries);
 
         res.render('directory', {
           version: version,

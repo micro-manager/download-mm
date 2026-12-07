@@ -1,6 +1,8 @@
 {
   "scripts": {
     "start": "node ./dist/app.js",
+    "build": "tsc -p .",
+    "test": "tsc -p . && node --test 'dist/**/*.test.js'",
     "gcp-build": "tsc -p ."
   },
   "dependencies": {
@@ -11,6 +13,7 @@
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   }
 }
