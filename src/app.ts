@@ -3,9 +3,12 @@ import helmet from 'helmet';
 import { Storage } from '@google-cloud/storage';
 
 import bucket_router = require('./bucket_router');
+import micro_manager_router = require('./micro_manager_router');
 import redirect_latest = require('./redirect_latest');
+import { ObjectCache } from './object_cache';
 
 const storage = new Storage();
+const cache = new ObjectCache(storage);
 
 const PORT = Number(process.env.PORT) || 8080;
 
@@ -18,6 +21,8 @@ app.use(helmet());
 const robots_txt = `User-agent: *
 Disallow: /
 `;
+
+app.use('/micro-manager', micro_manager_router(storage, cache));
 
 ['ci', 'nightly', 'release', 'nightly-experimental'].
   forEach(category => {
