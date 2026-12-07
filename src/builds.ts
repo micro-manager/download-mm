@@ -247,6 +247,47 @@ export function old_style_filename(platform: Platform, yyyymmdd: string) {
   return ARCHIVES[platform]?.old_style_filename(yyyymmdd) ?? null;
 }
 
+// Old-style name under which a merged nightly is visible in the compat layer:
+// the real object basename if archived, else a synthesized 2.0.3 name.
+export function compat_filename(platform: Platform, build: Build) {
+  return build.archived ? build.object_name.split('/').pop()! :
+    old_style_filename(platform, build.id);
+}
+
+export function compat_platform(dir: string): Platform | null {
+  for (const platform of Object.keys(ARCHIVES) as Platform[]) {
+    if (ARCHIVES[platform]!.dir === `2.0/${dir}`) {
+      return platform;
+    }
+  }
+  return null;
+}
+
+// All archive objects plus synthesized entries for new-layout nightlies. A
+// synthesized name may coincide with an archive object; the new build wins.
+export function compat_listing_entries(platform: Platform,
+  archive_objects: ObjectInfo[], builds: Build[]): ListingEntry[] {
+  const dir = old_compat_dir(platform)!;
+  const synthesized = builds.filter(b => !b.archived).map(b => ({
+    name: `${dir}/${old_style_filename(platform, b.id)}`,
+    size: b.size,
+    date: b.uploaded_ms,
+  }));
+  const names = new Set(synthesized.map(e => e.name));
+  return [
+    ...archive_objects.filter(o => !names.has(o.name)).
+      map(o => ({ name: o.name, size: o.size, date: o.mtime_ms })),
+    ...synthesized,
+  ].sort(compare_listing_entries);
+}
+
+// A new-layout nightly requested by its synthesized old-style name.
+export function find_compat_build(platform: Platform, builds: Build[],
+  filename: string) {
+  return builds.find(b =>
+    !b.archived && old_style_filename(platform, b.id) === filename);
+}
+
 export interface ListingEntry {
   name: string;
   size: number;

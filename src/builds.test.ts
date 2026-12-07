@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 
 import {
   Category, ObjectInfo, Platform, archive_prefix, archived_nightlies, build_to_json,
-  compare_listing_entries, is_category, is_platform, latest_filename,
+  compare_listing_entries, compat_filename, compat_listing_entries,
+  compat_platform, find_compat_build, is_category, is_platform, latest_filename,
   merge_builds, new_layout_builds, old_compat_dir, old_style_filename,
   parse_new_filename, sort_builds,
 } from './builds';
@@ -231,6 +232,61 @@ describe('compat names', () => {
     assert.equal(old_style_filename('macos-x64', '20261207'),
       'Micro-Manager-2.0.3-20261207.dmg');
     assert.equal(old_style_filename('macos-arm64', '20261207'), null);
+  });
+});
+
+describe('compat layer', () => {
+  const archive = [
+    obj('2.0/Windows/MMSetup_64bit_2.0.3_20261205.exe', { mtime_ms: 5 }),
+    obj('2.0/Windows/MMSetup_64bit_2.0.3_20261206.exe', { mtime_ms: 6 }),
+    obj('2.0/Windows/MMSetup_32bit_2.0.1_20200101.exe', { mtime_ms: 1 }),
+  ];
+  const new_objects = [
+    obj('micro-manager/windows-x64/MMSetup-x64-nightly20261206.exe',
+      { mtime_ms: 16, size: 2 }),
+    obj('micro-manager/windows-x64/MMSetup-x64-nightly20261208.exe',
+      { mtime_ms: 18, size: 3 }),
+  ];
+  const builds = sort_builds(merge_builds(
+    new_layout_builds('nightly', 'windows-x64', new_objects),
+    archived_nightlies('windows-x64', archive)));
+
+  it('maps old directories to platforms', () => {
+    assert.equal(compat_platform('Windows'), 'windows-x64');
+    assert.equal(compat_platform('Mac'), 'macos-x64');
+    assert.equal(compat_platform('Linux'), null);
+  });
+
+  it('lists archive objects plus synthesized names', () => {
+    const entries = compat_listing_entries('windows-x64', archive, builds);
+    assert.deepEqual(entries.map(e => [e.name, e.size]), [
+      ['2.0/Windows/MMSetup_64bit_2.0.3_20261208.exe', 3],
+      ['2.0/Windows/MMSetup_64bit_2.0.3_20261206.exe', 2],
+      ['2.0/Windows/MMSetup_64bit_2.0.3_20261205.exe', 1000],
+      ['2.0/Windows/MMSetup_32bit_2.0.1_20200101.exe', 1000],
+    ]);
+  });
+
+  it('finds new-layout builds by old-style name only', () => {
+    assert.equal(find_compat_build('windows-x64', builds,
+      'MMSetup_64bit_2.0.3_20261208.exe')?.object_name,
+      'micro-manager/windows-x64/MMSetup-x64-nightly20261208.exe');
+    assert.equal(find_compat_build('windows-x64', builds,
+      'MMSetup_64bit_2.0.3_20261205.exe'), undefined);
+    assert.equal(find_compat_build('windows-x64', builds,
+      'MMSetup-x64-nightly20261208.exe'), undefined);
+  });
+
+  it('names the latest build in old style', () => {
+    assert.equal(compat_filename('windows-x64', builds[0]),
+      'MMSetup_64bit_2.0.3_20261208.exe');
+    const archived_only = sort_builds(archived_nightlies('macos-x64', [
+      obj('2.0/Mac/Micro-Manager-2.0.1-20210713.dmg'),
+      obj('2.0/Mac/Micro-Manager-2.0.0-20210713.dmg'),
+      obj('2.0/Mac/Micro-Manager-2.0.0-20210712.dmg'),
+    ]));
+    assert.equal(compat_filename('macos-x64', archived_only[0]),
+      'Micro-Manager-2.0.1-20210713.dmg');
   });
 });
 

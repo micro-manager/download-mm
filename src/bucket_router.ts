@@ -4,13 +4,20 @@ import { compare_listing_entries } from './builds';
 import { to_object_info } from './object_cache';
 import redirect_to_signed_url = require('./signed_url');
 
+// Old-layout version prefixes (1.4, 2.0, 2.0.0-beta, 1.3-DeviceKit, ...);
+// excludes the new micro-manager/ prefix and hotfix/ (served separately).
+const VERSION_PATTERN = /^\d/;
+
 function bucket_router(path_prefix: string, storage: Storage, bucket_name: string) {
   const buildtype = bucket_name.split('.')[0];
   const bucket = storage.bucket(bucket_name);
 
   const router = express.Router({ strict: true });
 
-  router.get('/:version/:platform', (req, res) => {
+  router.get('/:version/:platform', (req, res, next) => {
+    if (!VERSION_PATTERN.test(req.params.version)) {
+      return next();
+    }
     const platform = req.params.platform;
     res.redirect(`./${platform}/`);
   });
@@ -20,10 +27,8 @@ function bucket_router(path_prefix: string, storage: Storage, bucket_name: strin
     const platform = req.params.platform;
     const prefix = `${version}/${platform}/`;
 
-    // No directory listing for hotfix directories.
-    if (version == 'hotfix') {
-      next();
-      return;
+    if (!VERSION_PATTERN.test(version)) {
+      return next();
     }
 
     bucket.getFiles({ prefix: prefix }, (err, files) => {
@@ -68,6 +73,10 @@ function bucket_router(path_prefix: string, storage: Storage, bucket_name: strin
     const version = req.params.version;
     const platform = req.params.platform;
     const filename = req.params.filename;
+
+    if (!VERSION_PATTERN.test(version)) {
+      return next();
+    }
 
     const file = bucket.file(`${version}/${platform}/${filename}`);
     if (!await redirect_to_signed_url(res, file)) {
