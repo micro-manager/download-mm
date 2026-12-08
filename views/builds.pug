@@ -1,0 +1,36 @@
+html
+  - var title = `Micro-Manager ${category} builds: ${platform}`
+  head
+    title= title
+    style(type='text/css') body { font-family: monospace; }
+  body
+    h1= title
+    p
+      a(href='/') Back to Downloads
+    p
+      a(href='index.json') index.json
+    if category == 'ci'
+      p
+        | These builds are for developer testing only. Please do not use them in
+        | production, and please do not report bugs.
+      p
+        | These CI (continuous integration) builds are automatically deleted
+        | after 14 days.
+    if category == 'nightly'
+      p
+        | As of 2022-02-26, nightly builds are generally skipped when no
+        | changes have been made to the source code since the previous nightly
+        | build.
+    if builds.length == 0
+      div
+        span No builds available.
+    -
+      var sizeFormatter = new Intl.NumberFormat('en-US',
+        { maximumFractionDigits: 1, minimumFractionDigits: 1 })
+    each build in builds
+      - var nbsp = '\xa0'
+      - var sizeMiB = sizeFormatter.format(build.size / (1024 * 1024))
+      div
+        span
+          a(href=build.filename)= build.filename
+          | #{nbsp}(#{sizeMiB} MiB)#{nbsp}#{build.date}
